@@ -157,7 +157,7 @@ ATTR integer copies 1
 ATTR boolean fit-to-page true
 """ + attrs + "\nFILE $filename\nSTATUS successful-ok\nSTATUS successful-ok-ignored-or-substituted-attributes\nEXPECT job-id\n}\n"
     request += "{\nNAME \"Wait for terminal state\"\nOPERATION Get-Job-Attributes\n" + OPERATION + """ATTR integer job-id $job-id
-DELAY 0.2,0.5
+DELAY 0.5
 STATUS successful-ok
 EXPECT job-state WITH-VALUE >5 REPEAT-NO-MATCH REPEAT-LIMIT 180
 DISPLAY job-state
@@ -174,11 +174,21 @@ EXPECT job-state WITH-VALUE 9
     result = run(["ipptool", "-tv", "-f", str(BASE / "page.pdf"),
                   "ipp://" + SERVER + "/printers/" + queue, str(request_file)], check=False)
     (results / f"{mode}-{name}.ipp.txt").write_text(result.stdout)
+    # ipptool can exit zero after an earlier successful test even when parsing
+    # a later test fails. Never treat its exit status alone as completion proof.
+    if "ipptool: Unexpected token" in result.stdout:
+        raise RuntimeError("ipptool could not parse the complete test: " + result.stdout.splitlines()[-1])
     ids = re.findall(r"job-id \(integer\) = (\d+)", result.stdout)
+    states = re.findall(r"job-state \(enum\) = (\S+)", result.stdout)
     record = {"name": name, "queue": queue, "request_attributes": attrs,
               "expected_page_size": expected, "expected_points": points, "errors": []}
     if result.returncode:
         record["errors"].append("IPP submission/completion expectation failed")
+    if not re.search(r"Require completed state\s+\[PASS\]", result.stdout):
+        record["errors"].append("Final completion test did not pass")
+    if not states or states[-1] not in ("completed", "9"):
+        record["errors"].append("Completed job state was not observed")
+    record["job_state"] = 9 if states and states[-1] in ("completed", "9") else (states[-1] if states else None)
     if not ids:
         record["errors"].append("No returned job id")
     else:
@@ -206,8 +216,6 @@ EXPECT job-state WITH-VALUE 9
         if record.get("backend", {}).get("bytes", 0) <= 0:
             record["errors"].append("Real driver produced no captured printer-language bytes")
     record["passed"] = not record["errors"]
-    if record["passed"]:
-        record["job_state"] = 9
     print(("PASS " if record["passed"] else "FAIL ") + name + (": " + "; ".join(record["errors"]) if record["errors"] else ""), flush=True)
     return record
 

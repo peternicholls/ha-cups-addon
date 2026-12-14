@@ -35,6 +35,7 @@ dpkg-checkbuilddeps
 export HA_BUILD_EVIDENCE=/out/evidence
 dpkg-buildpackage -b -us -uc -j2
 cd "$build_dir"
+cp ./*.buildinfo ./*.changes cups_2.4.21-1.dsc /out/evidence/
 
 # Keep development packages available for the isolated test-image build, but
 # exclude debug-symbol packages; runtime selects only its existing package set.
@@ -44,9 +45,10 @@ for package in ./*.deb; do
 done
 cd /out
 sha256sum ./*.deb > evidence/packages.sha256
-dpkg-deb --show --showformat='${Package}\t${Version}\t${Architecture}\n' ./*.deb \
-    > evidence/packages.tsv
+: > evidence/packages.tsv
 for package in ./*.deb; do
+    dpkg-deb --show --showformat='${Package}\t${Version}\t${Architecture}\n' "$package" \
+        >> evidence/packages.tsv
     dpkg-deb --field "$package" Package Version Architecture Depends
 done > evidence/package-dependencies.txt
 if grep -Eq 'libcups(image)?2t64' evidence/package-dependencies.txt; then

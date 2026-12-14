@@ -3,6 +3,7 @@
 set -euo pipefail
 image=${1:?test image required}
 result_dir=${2:-results}
+baseline_image=${3:-}
 mkdir -p "$result_dir"
 container="ha-cups-boot-${GITHUB_RUN_ID:-local}"
 volume="${container}-data"
@@ -89,3 +90,49 @@ docker logs "$container" > "$result_dir/startup.log" 2>&1
 grep -q 'GET /printers/' "$result_dir/startup.log"
 grep -q 'cupsdReadClient' "$result_dir/startup.log"
 echo 'PASS: foreground access and diagnostic logs are visible in container logs'
+
+if [ -n "$baseline_image" ]; then
+    # Exercise both directions with the same disposable saved configuration.
+    # This compares CUPS package versions; it is not an HA backup restore test.
+    for next_image in "$baseline_image" "$image"; do
+        docker stop --time 20 "$container" > /dev/null
+        docker logs "$container" >> "$result_dir/transition-startup.log" 2>&1
+        docker rm "$container" > /dev/null
+        docker run -d --name "$container" --network none \
+            --add-host supervisor:127.0.0.1 -e SUPERVISOR_TOKEN=ci-fixture \
+            -v "$volume:/data" --entrypoint /bin/bash "$next_image" \
+            /opt/ha-cups-tests/boot-test-entrypoint.sh > /dev/null
+        ready
+        docker exec "$container" /bin/bash -c '
+            set -euo pipefail
+            cupsd -t
+            cmp /data/expected.ppd /etc/cups/ppd/PersistenceFixture.ppd
+            lpstat -p PersistenceFixture
+            lpoptions -p PersistenceFixture -l | grep "PageSize/.*\\*w288h432"
+            lpoptions -p PersistenceFixture -l | grep "MediaType/.*\\*GlossyPaper"
+            dpkg-query -W cups-daemon
+        '
+    done
+    echo 'PASS: queue, PPD and photo defaults survive old/new CUPS image transitions'
+fi
+
+# Simulate missing printer configuration only after the service has stopped;
+# a running scheduler would otherwise write its in-memory queues back to disk.
+docker stop --time 20 "$container" > /dev/null
+docker run --rm --network none -v "$volume:/data" \
+    --entrypoint /bin/bash "$image" -c '
+        set -euo pipefail
+        test -f /data/cups-backup/printers.conf
+        test -f /data/cups-backup/ppd/PersistenceFixture.ppd
+        rm -f /data/cups/printers.conf /data/cups/classes.conf
+        rm -f /data/cups/ppd/PersistenceFixture.ppd
+    '
+docker start "$container" > /dev/null
+ready
+docker exec "$container" /bin/bash -c '
+    set -euo pipefail
+    cmp /data/expected.ppd /etc/cups/ppd/PersistenceFixture.ppd
+    lpstat -p PersistenceFixture
+    cupsd -t
+'
+echo 'PASS: missing queue definitions are restored from the app backup'

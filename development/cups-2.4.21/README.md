@@ -64,7 +64,9 @@ The development workflow now builds the actual packages and image, then runs:
   Baseline mismatches are recorded; candidate mismatches fail the workflow.
 - Normal s6 startup with a local Supervisor API fixture, CUPS web/CGI and
   administration access, ingress, D-Bus/Avahi availability, logging and queue
-  persistence across a full container restart.
+  persistence across a full container restart. The extended test also checks
+  old/new package image transitions and recovery of missing printer definitions
+  from the app's rolling backup.
 
 No test container receives host ports or USB devices. The isolated scheduler
 and startup containers use `--network none`. No job can reach either home

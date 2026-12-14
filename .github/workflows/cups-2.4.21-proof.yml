@@ -6,6 +6,7 @@ on:
       - 'dev/cups-2.4.21'
     paths:
       - 'development/cups-2.4.21/**'
+      - '!development/cups-2.4.21/**/*.md'
       - '.github/workflows/cups-2.4.21-proof.yml'
       - 'Dockerfile'
       - 'rootfs/**'
@@ -42,6 +43,7 @@ jobs:
           docker cp "$container:/out/evidence" results/package-evidence
           docker rm "$container"
       - name: Build upgraded add-on and old-package comparison image
+        id: images
         run: |
           set -o pipefail
           docker build --progress=plain --platform linux/amd64 \
@@ -62,7 +64,8 @@ jobs:
             --entrypoint python3 ha-cups-candidate-tests:dev \
             /opt/ha-cups-tests/test-printing.py 2>&1 | tee results/candidate.log
       - name: Check actual s6 services, web administration, logging and persistent queues
-        run: bash development/cups-2.4.21/test-boot.sh ha-cups-candidate-tests:dev results
+        if: ${{ !cancelled() && steps.images.outcome == 'success' }}
+        run: bash development/cups-2.4.21/test-boot.sh ha-cups-candidate-tests:dev results ha-cups-baseline-tests:dev
       - name: Preserve build and test receipts
         if: always()
         uses: actions/upload-artifact@v4
