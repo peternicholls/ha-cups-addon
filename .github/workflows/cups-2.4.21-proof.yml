@@ -1,0 +1,75 @@
+name: CUPS 2.4.21 candidate (development only)
+
+on:
+  push:
+    branches:
+      - 'dev/cups-2.4.21'
+    paths:
+      - 'development/cups-2.4.21/**'
+      - '!development/cups-2.4.21/**/*.md'
+      - '.github/workflows/cups-2.4.21-proof.yml'
+      - 'Dockerfile'
+      - 'rootfs/**'
+      - 'config.yaml'
+      - 'build.yaml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cups-development-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker
+      - name: Check shell syntax and persistent logging migration
+        run: |
+          bash -n rootfs/usr/share/cups-config.sh rootfs/usr/share/cups-logging.sh
+          bash development/cups-2.4.21/test-logging.sh
+          mkdir -p results
+      - name: Build native Bookworm packages and run PPD, PWG, IPP, options and CGI tests
+        run: |
+          set -o pipefail
+          docker build --progress=plain --platform linux/amd64 --target cups-build \
+            -t ha-cups-build:dev . 2>&1 | tee results/package-build.log
+          container=$(docker create ha-cups-build:dev)
+          docker cp "$container:/out/evidence" results/package-evidence
+          docker rm "$container"
+      - name: Build upgraded add-on and old-package comparison image
+        id: images
+        run: |
+          set -o pipefail
+          docker build --progress=plain --platform linux/amd64 \
+            -t ha-cups-candidate:dev . 2>&1 | tee results/image-build.log
+          docker build --progress=plain --platform linux/amd64 --target runtime-base \
+            -t ha-cups-baseline:dev .
+          docker build --progress=plain -f development/cups-2.4.21/Dockerfile.tests \
+            --build-arg TEST_BASE=ha-cups-candidate:dev -t ha-cups-candidate-tests:dev .
+          docker build --progress=plain -f development/cups-2.4.21/Dockerfile.tests \
+            --build-arg TEST_BASE=ha-cups-baseline:dev -t ha-cups-baseline-tests:dev .
+      - name: Compare actual scheduler and driver output without printers
+        run: |
+          set -o pipefail
+          docker run --rm --network none -v "$PWD/results:/results" \
+            --entrypoint python3 ha-cups-baseline-tests:dev \
+            /opt/ha-cups-tests/test-printing.py --baseline 2>&1 | tee results/baseline.log
+          docker run --rm --network none -v "$PWD/results:/results" \
+            --entrypoint python3 ha-cups-candidate-tests:dev \
+            /opt/ha-cups-tests/test-printing.py 2>&1 | tee results/candidate.log
+      - name: Check actual s6 services, web administration, logging and persistent queues
+        if: ${{ !cancelled() && steps.images.outcome == 'success' }}
+        run: bash development/cups-2.4.21/test-boot.sh ha-cups-candidate-tests:dev results ha-cups-baseline-tests:dev
+      - name: Preserve build and test receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cups-2.4.21-development-evidence
+          path: results/
+          retention-days: 14

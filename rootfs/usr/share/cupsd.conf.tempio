@@ -3,11 +3,9 @@
 # complete description of this file.
 #
 
-# Log to stdout/stderr so HA captures output
+# Logging destinations are configured in cups-files.conf before startup.
 LogLevel {{.log_level}}
 PageLogFormat
-AccessLog /dev/stdout
-ErrorLog /dev/stderr
 MaxLogSize 0
 
 # Default paper size

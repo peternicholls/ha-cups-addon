@@ -84,6 +84,10 @@ echo "$config" | tempio \
     -template /usr/share/cupsd.conf.tempio \
     -out /etc/cups/cupsd.conf
 
+# File settings are read at daemon startup. Configure them in the persistent
+# file before the cups-server service starts, and include them in the snapshot.
+bash /usr/share/cups-logging.sh
+
 snapshot_cups_state
 
 # Create or update the admin user at runtime
