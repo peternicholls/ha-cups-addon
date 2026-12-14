@@ -2,8 +2,9 @@
 
 Updated 14 December 2026. Branch: `dev/cups-2.4.21`.
 
-**Status: candidate implemented; native package/image CI pending. No release,
-merge, registry publication or live upgrade has been performed.** The add-on
+**Status: complete amd64 candidate CI passed, including native packages,
+print comparisons, startup and saved-state recovery. No release, merge,
+registry publication or live upgrade has been performed.** The add-on
 version is `1.3.0-dev.1`, with CUPS packages `2.4.21-1~ha1+bookworm`.
 
 ## Why this change
@@ -34,8 +35,16 @@ patch provenance and the scoped compatibility changes.
 Logging now uses `AccessLog stderr` and `ErrorLog stderr` in persistent
 `cups-files.conf`. The migration preserves unrelated settings, ownership,
 permissions and symlinks. A missing file inherits the packaged defaults.
-The service already runs CUPS in the foreground. Queue defaults are not
-changed by the migration.
+The service runs CUPS in the foreground and now resolves the persisted
+configuration paths before launch. This lets CUPS check the real `/data/cups`
+directory's ownership and permissions while retaining the `/etc/cups` symlink
+for clients and backups. An explicit custom `ServerRoot` directive still
+overrides CUPS's inferred directory. Queue defaults are not changed by the
+migration.
+
+The foreground D-Bus service now uses `--nopidfile`; s6 already supervises its
+process. This fixes the full-container restart failure reproduced when the
+old launch left `/run/dbus/pid` behind and consequently blocked Avahi and CUPS.
 
 The upstream CGI test omitted the required session credentials and returned
 success after printing a failure. The replacement changes only the test,
@@ -50,6 +59,15 @@ verified the upstream archive and compilation on Bookworm. Its explicit
 PPD/PWG/IPP/options step printed 86 passes and no failures; a separate CGI
 fixture failure in the broader compile was not propagated by upstream make.
 The CGI receipt records the reproduced defect and corrected local tests.
+
+The final [candidate run](https://github.com/peternicholls/ha-cups-addon/actions/runs/49291789592)
+passed all 90 explicit upstream/test-harness assertions, all five logging
+migration checks, all 15 candidate print cases, and the complete startup and
+saved-state checks. Its old-package baseline passed 13 cases and failed
+two: standard `PageSize=4x6` and 4×6 `media` combined with `PageSize=A4` both
+produced A4 raster output. The candidate produced 4×6 for both. The
+[verification receipt](VERIFICATION.md) records the tested commit, artifact
+digest, individual cases, startup evidence, earlier failures and limitations.
 
 The development workflow now builds the actual packages and image, then runs:
 

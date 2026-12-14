@@ -90,3 +90,11 @@ replacement_make_exit=0
 `make -C cgi-bin testcgi` automatically runs the program after linking. For an
 explicit rerun when make considers the executable current, run it from
 `cgi-bin`, where `multipart.dat` lives.
+
+## Native Bookworm confirmation
+
+The four corrected cases also passed in the native Bookworm package builds,
+including the final successful CI run 49291789592. The explicit gate rejects both a
+nonzero test exit and a printed failed assertion. See the
+[combined verification receipt](VERIFICATION.md) for the final candidate run
+and its separate installed-image HTTP administration checks.

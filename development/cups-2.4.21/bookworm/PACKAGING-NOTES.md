@@ -1,7 +1,8 @@
 # CUPS 2.4.21 native Bookworm package preparation
 
 Prepared 14 December 2026. This records source preparation and packaging
-decisions, not a completed binary build or permission to deploy.
+decisions. Native amd64 packages and their installed image have now built in
+CI; this record does not authorise deployment.
 
 ## Source provenance checked
 
@@ -72,12 +73,19 @@ The CGI harness checks valid CSRF credentials and rejection of absent or
 mismatched credentials. The separate installed-image tests must cover the
 scheduler, filters/drivers, real media options, logging and web pages.
 
-Local validation so far: all source digests and Debian signature accepted;
+Initial local validation: all source digests and Debian signature accepted;
 all Debian patches applied; preparation transformations and resulting
 package/control/install names checked; Python and shell syntax passed.
 The corrected CGI harness was separately compiled by its author against
 the same upstream release on Debian 13, with four cases passing. Native
-Bookworm compilation and package installation still require the CI gate.
+Bookworm compilation and package installation subsequently passed, including
+the complete final [CI run 49291789592](https://github.com/peternicholls/ha-cups-addon/actions/runs/49291789592),
+including strict exported-symbol checks and all 90 explicit unit assertions
+(50 PPD, 20 PWG, 14 IPP, 2 option and 4 CGI checks). Apt dependency checks and
+dpkg audit passed in the installed image. The final run also passed all 15
+candidate print cases and the complete startup and saved-state checks. The
+combined result and exact evidence identity are recorded in the
+[development verification receipt](../VERIFICATION.md).
 
 The builder puts normal `.deb` packages and evidence in `/out`. Runtime
 should install only its existing CUPS runtime package set. Development
