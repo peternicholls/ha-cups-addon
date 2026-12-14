@@ -31,7 +31,7 @@ ready() {
     return 1
 }
 ready
-docker exec "$container" cupsd -t
+docker exec "$container" cupsd -t -c /data/cups/cupsd.conf -s /data/cups/cups-files.conf
 docker exec "$container" /bin/bash -c '
     set -euo pipefail
     test -S /run/dbus/system_bus_socket
@@ -83,12 +83,13 @@ docker exec "$container" /bin/bash -c '
     lpoptions -p PersistenceFixture -l | grep "PageSize/.*\\*w288h432"
     lpoptions -p PersistenceFixture -l | grep "MediaType/.*\\*GlossyPaper"
     test -f /data/cups-backup/printers.conf
-    cupsd -t
+    cupsd -t -c /data/cups/cupsd.conf -s /data/cups/cups-files.conf
 '
 echo 'PASS: persisted queue, PPD and photo defaults survive full container restart'
 docker logs "$container" > "$result_dir/startup.log" 2>&1
 grep -q 'GET /printers/' "$result_dir/startup.log"
 grep -q 'cupsdReadClient' "$result_dir/startup.log"
+! grep -Eq 'Unknown LogLevel|Unable to change (ownership|permissions).*Bad file descriptor' "$result_dir/startup.log"
 echo 'PASS: foreground access and diagnostic logs are visible in container logs'
 
 if [ -n "$baseline_image" ]; then
@@ -105,7 +106,7 @@ if [ -n "$baseline_image" ]; then
         ready
         docker exec "$container" /bin/bash -c '
             set -euo pipefail
-            cupsd -t
+            cupsd -t -c /data/cups/cupsd.conf -s /data/cups/cups-files.conf
             cmp /data/expected.ppd /etc/cups/ppd/PersistenceFixture.ppd
             lpstat -p PersistenceFixture
             lpoptions -p PersistenceFixture -l | grep "PageSize/.*\\*w288h432"
@@ -133,6 +134,6 @@ docker exec "$container" /bin/bash -c '
     set -euo pipefail
     cmp /data/expected.ppd /etc/cups/ppd/PersistenceFixture.ppd
     lpstat -p PersistenceFixture
-    cupsd -t
+    cupsd -t -c /data/cups/cupsd.conf -s /data/cups/cups-files.conf
 '
 echo 'PASS: missing queue definitions are restored from the app backup'

@@ -15,5 +15,8 @@ until [ -e /var/run/avahi-daemon/socket ]; do
   sleep "${WAIT_INTERVAL}s"
 done
 
-exec cupsd -f
+# Resolve persisted files so CUPS checks the real directory's permissions.
+exec cupsd -f \
+  -c "$(readlink -f /etc/cups/cupsd.conf)" \
+  -s "$(readlink -f /etc/cups/cups-files.conf)"
 
