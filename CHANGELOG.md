@@ -1,3 +1,11 @@
+## 1.3.0-dev.1 — unreleased development candidate
+
+- Build CUPS 2.4.21 as matched native Bookworm packages while retaining the existing base, filters and drivers.
+- Put persistent CUPS log destinations in cups-files.conf and expose them through foreground container logs.
+- Add no-printer scheduler/raster/driver regression checks and startup/persistence checks.
+- Correct the upstream CGI test fixture and failure status; production CGI validation is unchanged.
+- Align development image and app version metadata. Physical printing and HA deployment acceptance remain pending.
+
 # Changelog
 
 All notable changes to this project will be documented in this file.

@@ -18,6 +18,10 @@ RUN curl --fail --show-error --silent --location --retry 3 \
     && mkdir source \
     && tar -xzf cups-source.tar.gz -C source --strip-components=1
 WORKDIR /build/source
+COPY development/cups-2.4.21/testcgi.c /tmp/testcgi.c
+# Repair the stale upstream test fixture without changing production CGI code.
+RUN echo "52ec931d31ed5c4f59727ebba2ec386e0a95d54754882361323e122c9e05ac21  cgi-bin/testcgi.c" | sha256sum -c - \
+    && cp /tmp/testcgi.c cgi-bin/testcgi.c
 RUN ./configure --enable-unit-tests --enable-gssapi \
     && make -j2
 # Explicitly run the relevant upstream PPD/IPP tests as a separate gate.
@@ -26,5 +30,7 @@ RUN make -C cups testppd testpwg testipp testoptions \
     && ./testppd \
     && ./testpwg test.ppd \
     && ./testipp \
-    && ./testoptions
+    && ./testoptions \
+    && cd ../cgi-bin \
+    && ./testcgi
 # Deliberately no make install: this stage is not a deployable replacement.

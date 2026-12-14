@@ -1,0 +1,14 @@
+# Test tooling is excluded from the actual add-on image.
+ARG TEST_BASE=ha-cups-candidate:dev
+FROM ha-cups-build:dev AS test-tools
+COPY development/cups-2.4.21/raster-inspect.c /tmp/raster-inspect.c
+RUN cc -Wall -Wextra -I/build/source /tmp/raster-inspect.c \
+    -L/build/source/cups -lcups -o /out/raster-inspect
+
+FROM ${TEST_BASE}
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 curl \
+    && rm -rf /var/lib/apt/lists/*
+COPY development/cups-2.4.21/ /opt/ha-cups-tests/
+COPY --from=test-tools /out/raster-inspect /opt/ha-cups-tests/raster-inspect
