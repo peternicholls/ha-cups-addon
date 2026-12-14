@@ -1,0 +1,23 @@
+name: CUPS 2.4.21 source proof (development only)
+
+on:
+  push:
+    branches:
+      - 'dev/cups-2.4.21'
+    paths:
+      - 'development/cups-2.4.21/**'
+      - '.github/workflows/cups-2.4.21-proof.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  source-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile verified upstream source and run PPD/IPP unit tests
+        run: |
+          docker build --progress=plain --platform linux/amd64 \
+            -f development/cups-2.4.21/Dockerfile -t ha-cups-source-proof:2.4.21 .
