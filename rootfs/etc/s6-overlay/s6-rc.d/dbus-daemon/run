@@ -3,4 +3,5 @@ set -euo pipefail
 
 bashio::log.info "Starting DBUS daemon from S6"
 
-exec dbus-daemon --system --nofork
+# s6 tracks the foreground process; a retained PID file can block restarts.
+exec dbus-daemon --system --nofork --nopidfile
