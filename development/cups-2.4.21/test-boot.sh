@@ -66,10 +66,15 @@ docker exec "$container" /bin/bash -c '
     test "$(curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:631/admin/conf/cupsd.conf)" = 401
     test "$(curl -sS -o /dev/null -w "%{http_code}" -u print:incorrect http://127.0.0.1:631/admin/conf/cupsd.conf)" = 401
     curl -fsS -u print:ci-disposable-only http://127.0.0.1:631/admin/conf/cupsd.conf | grep LogLevel > /dev/null
-    curl -fsS http://127.0.0.1:8099/version.json
+    curl -fsS http://127.0.0.1:8099/version.json \
+        | jq -e '\''.version == "1.3.0-dev.1" and .slug == "cups"'\'' > /dev/null
     cupsctl LogLevel=debug2 AccessLogLevel=all
-    curl -fsS http://127.0.0.1:631/printers/ > /dev/null
+    # A successful cupsctl returns before the reload has reopened its sockets.
+    curl -fsS --retry 10 --retry-connrefused --retry-delay 1 \
+        --retry-max-time 15 --max-time 3 http://127.0.0.1:631/printers/ > /dev/null
     cupsctl LogLevel=warn
+    curl -fsS --retry 10 --retry-connrefused --retry-delay 1 \
+        --retry-max-time 15 --max-time 3 http://127.0.0.1:631/printers/ > /dev/null
     apt-get check
     test -z "$(dpkg --audit)"
 '
